@@ -80,15 +80,11 @@ public class ApiV1PostController {
     @Transactional
     @Operation(summary = "작성")
     public RsData<PostDto> write(
-            @RequestParam @NotBlank @Size(min = 2, max = 30) String username,
-            @RequestParam @NotBlank @Size(min = 2, max = 30) String password,
+            @RequestParam @NotBlank String apiKey,
             @RequestBody @Valid PostWriteReqBody reqBody
     ) {
-        Member actor = memberService.findByUsername(username).get();
-
-        if (!actor.getPassword().equals(password)) {
-            throw new ServiceException("401-1", "비밀번호가 일치하지 않습니다.");
-        }
+        Member actor = memberService.findByApiKey(apiKey)
+                .orElseThrow(() -> new ServiceException("401-1", "API 키가 유효하지 않습니다."));
 
         Post post = postService.write(actor, reqBody.title, reqBody.content);
 
