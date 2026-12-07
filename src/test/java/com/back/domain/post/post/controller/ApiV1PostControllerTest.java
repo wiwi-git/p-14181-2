@@ -38,6 +38,7 @@ public class ApiV1PostControllerTest {
                 .perform(
                         post("/api/v1/posts")
                                 .param("username", "user1")
+                                .param("password", "1234")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -73,6 +74,7 @@ public class ApiV1PostControllerTest {
                 .perform(
                         post("/api/v1/posts")
                                 .param("username", "user1")
+                                .param("password", "1234")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -101,6 +103,7 @@ public class ApiV1PostControllerTest {
                 .perform(
                         post("/api/v1/posts")
                                 .param("username", "user1")
+                                .param("password", "1234")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -136,6 +139,7 @@ public class ApiV1PostControllerTest {
                 .perform(
                         post("/api/v1/posts")
                                 .param("username", "user1")
+                                .param("password", "1234")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(wrongJsonBody)
                 )
@@ -158,6 +162,7 @@ public class ApiV1PostControllerTest {
                 .perform(
                         post("/api/v1/posts")
                                 .param("username", "")
+                                .param("password", "1234")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -186,6 +191,7 @@ public class ApiV1PostControllerTest {
                 .perform(
                         post("/api/v1/posts")
                                 .param("username", "notExistingUser")
+                                .param("password", "1234")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -201,6 +207,65 @@ public class ApiV1PostControllerTest {
                 .andExpect(handler().methodName("write"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.resultCode").value("404-1"));
+    }
+
+    @Test
+    @DisplayName("글 작성, with blank password")
+    void t12() throws Exception {
+        ResultActions resultActions = mvc
+                .perform(
+                        post("/api/v1/posts")
+                                .param("username", "user1")
+                                .param("password", "")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "title": "제목",
+                                            "content": "내용"
+                                        }
+                                        """)
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1PostController.class))
+                .andExpect(handler().methodName("write"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.resultCode").value("400-1"))
+                .andExpect(jsonPath("$.msg").value("""
+                        password-NotBlank-must not be blank
+                        password-Size-size must be between 2 and 30
+                        """.stripIndent().trim()));
+    }
+
+    @Test
+    @DisplayName("글 작성, with wrong password")
+    void t13() throws Exception {
+        long countBefore = postService.count();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        post("/api/v1/posts")
+                                .param("username", "user1")
+                                .param("password", "wrongPassword")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "title": "제목",
+                                            "content": "내용"
+                                        }
+                                        """)
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1PostController.class))
+                .andExpect(handler().methodName("write"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.resultCode").value("401-1"))
+                .andExpect(jsonPath("$.msg").value("비밀번호가 일치하지 않습니다."));
+
+        assert postService.count() == countBefore;
     }
 
     @Test
