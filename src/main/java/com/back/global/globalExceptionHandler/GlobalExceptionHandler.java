@@ -1,6 +1,7 @@
 package com.back.global.globalExceptionHandler;
 
 import com.back.global.rsData.RsData;
+import jakarta.validation.ConstraintViolationException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -26,6 +27,30 @@ public class GlobalExceptionHandler {
                         "해당 데이터가 존재하지 않습니다."
                 ),
                 NOT_FOUND
+        );
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<RsData<Void>> handle(ConstraintViolationException ex) {
+        String msg = ex.getConstraintViolations()
+                .stream()
+                .map(violation -> {
+                    // propertyPath 예: write.username -> 마지막 노드(username)만 사용
+                    String path = violation.getPropertyPath().toString();
+                    String field = path.substring(path.lastIndexOf('.') + 1);
+                    String code = violation.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName();
+
+                    return field + "-" + code + "-" + violation.getMessage();
+                })
+                .sorted()
+                .collect(Collectors.joining("\n"));
+
+        return new ResponseEntity<>(
+                new RsData<>(
+                        "400-1",
+                        msg
+                ),
+                BAD_REQUEST
         );
     }
 
