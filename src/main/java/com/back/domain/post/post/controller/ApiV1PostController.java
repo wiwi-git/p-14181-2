@@ -80,9 +80,10 @@ public class ApiV1PostController {
     @Transactional
     @Operation(summary = "작성")
     public RsData<PostDto> write(
-            @RequestParam @NotBlank String apiKey,
+            @RequestHeader("Authorization") @NotBlank String authorization,
             @RequestBody @Valid PostWriteReqBody reqBody
     ) {
+        String apiKey = authorization.replace("Bearer ", "");
         Member actor = memberService.findByApiKey(apiKey)
                 .orElseThrow(() -> new ServiceException("401-1", "API 키가 유효하지 않습니다."));
 

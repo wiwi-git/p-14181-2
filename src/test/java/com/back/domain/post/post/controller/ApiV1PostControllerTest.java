@@ -45,7 +45,7 @@ public class ApiV1PostControllerTest {
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
-                                .param("apiKey", user1ApiKey())
+                                .header("Authorization", "Bearer " + user1ApiKey())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -80,7 +80,7 @@ public class ApiV1PostControllerTest {
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
-                                .param("apiKey", user1ApiKey())
+                                .header("Authorization", "Bearer " + user1ApiKey())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -108,7 +108,7 @@ public class ApiV1PostControllerTest {
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
-                                .param("apiKey", user1ApiKey())
+                                .header("Authorization", "Bearer " + user1ApiKey())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -143,7 +143,7 @@ public class ApiV1PostControllerTest {
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
-                                .param("apiKey", user1ApiKey())
+                                .header("Authorization", "Bearer " + user1ApiKey())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(wrongJsonBody)
                 )
@@ -160,12 +160,12 @@ public class ApiV1PostControllerTest {
 
 
     @Test
-    @DisplayName("글 작성, with blank apiKey")
+    @DisplayName("글 작성, with blank Authorization header")
     void t10() throws Exception {
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
-                                .param("apiKey", "")
+                                .header("Authorization", "")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -181,7 +181,7 @@ public class ApiV1PostControllerTest {
                 .andExpect(handler().methodName("write"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.resultCode").value("400-1"))
-                .andExpect(jsonPath("$.msg").value("apiKey-NotBlank-must not be blank"));
+                .andExpect(jsonPath("$.msg").value("authorization-NotBlank-must not be blank"));
     }
 
     @Test
@@ -192,7 +192,7 @@ public class ApiV1PostControllerTest {
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
-                                .param("apiKey", "wrong-api-key")
+                                .header("Authorization", "Bearer wrong-api-key")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
