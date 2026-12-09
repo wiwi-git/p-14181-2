@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -143,6 +144,73 @@ public class ApiV1PostCommentControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resultCode").value("200-1"))
                 .andExpect(jsonPath("$.msg").value("%d번 댓글이 수정되었습니다.".formatted(id)));
+    }
+
+    // 작성자가 아닌 회원의 apiKey
+    private String otherMemberApiKey(Member author) {
+        String otherUsername = "user1".equals(author.getUsername()) ? "user2" : "user1";
+        return memberService.findByUsername(otherUsername).get().getApiKey();
+    }
+
+    @Test
+    @DisplayName("댓글 수정, 작성자가 아니면 403")
+    void t6() throws Exception {
+        int postId = 1;
+        int id = 1;
+        Post post = postService.findById(postId).get();
+        PostComment postComment = post.findCommentById(id).get();
+        String oldContent = postComment.getContent();
+        String actorApiKey = otherMemberApiKey(postComment.getAuthor());
+
+        ResultActions resultActions = mvc
+                .perform(
+                        put("/api/v1/posts/%d/comments/%d".formatted(postId, id))
+                                .header("Authorization", "Bearer " + actorApiKey)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "content": "내용 new"
+                                        }
+                                        """)
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1PostCommentController.class))
+                .andExpect(handler().methodName("modify"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.resultCode").value("403-1"))
+                .andExpect(jsonPath("$.msg").value("댓글 수정 권한이 없습니다."));
+
+        // 권한이 없으면 댓글이 바뀌지 않아야 한다.
+        assertThat(post.findCommentById(id).get().getContent()).isEqualTo(oldContent);
+    }
+
+    @Test
+    @DisplayName("댓글 삭제, 작성자가 아니면 403")
+    void t7() throws Exception {
+        int postId = 1;
+        int id = 1;
+        Post post = postService.findById(postId).get();
+        PostComment postComment = post.findCommentById(id).get();
+        String actorApiKey = otherMemberApiKey(postComment.getAuthor());
+
+        ResultActions resultActions = mvc
+                .perform(
+                        delete("/api/v1/posts/%d/comments/%d".formatted(postId, id))
+                                .header("Authorization", "Bearer " + actorApiKey)
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1PostCommentController.class))
+                .andExpect(handler().methodName("delete"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.resultCode").value("403-2"))
+                .andExpect(jsonPath("$.msg").value("댓글 삭제 권한이 없습니다."));
+
+        // 권한이 없으면 댓글이 남아 있어야 한다.
+        assertThat(post.findCommentById(id)).isPresent();
     }
 
     @Test
