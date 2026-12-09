@@ -326,7 +326,7 @@ public class ApiV1PostControllerTest {
     }
 
     @Test
-    @DisplayName("글 수정, 작성자가 아니면 403")
+    @DisplayName("글 수정, without permission")
     void t13() throws Exception {
         int id = 1;
         Post post = postService.findById(id).get();
@@ -362,7 +362,7 @@ public class ApiV1PostControllerTest {
     }
 
     @Test
-    @DisplayName("글 삭제, 작성자가 아니면 403")
+    @DisplayName("글 삭제, without permission")
     void t14() throws Exception {
         int id = 1;
         Post post = postService.findById(id).get();

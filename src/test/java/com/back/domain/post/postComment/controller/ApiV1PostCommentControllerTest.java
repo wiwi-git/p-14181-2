@@ -153,7 +153,7 @@ public class ApiV1PostCommentControllerTest {
     }
 
     @Test
-    @DisplayName("댓글 수정, 작성자가 아니면 403")
+    @DisplayName("댓글 수정, without permission")
     void t6() throws Exception {
         int postId = 1;
         int id = 1;
@@ -187,7 +187,7 @@ public class ApiV1PostCommentControllerTest {
     }
 
     @Test
-    @DisplayName("댓글 삭제, 작성자가 아니면 403")
+    @DisplayName("댓글 삭제, without permission")
     void t7() throws Exception {
         int postId = 1;
         int id = 1;
