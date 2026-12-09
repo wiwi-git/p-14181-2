@@ -180,7 +180,7 @@ public class ApiV1PostCommentControllerTest {
                 .andExpect(handler().methodName("modify"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.resultCode").value("403-1"))
-                .andExpect(jsonPath("$.msg").value("댓글 수정 권한이 없습니다."));
+                .andExpect(jsonPath("$.msg").value("%d번 댓글 수정 권한이 없습니다.".formatted(id)));
 
         // 권한이 없으면 댓글이 바뀌지 않아야 한다.
         assertThat(post.findCommentById(id).get().getContent()).isEqualTo(oldContent);
@@ -207,7 +207,7 @@ public class ApiV1PostCommentControllerTest {
                 .andExpect(handler().methodName("delete"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.resultCode").value("403-2"))
-                .andExpect(jsonPath("$.msg").value("댓글 삭제 권한이 없습니다."));
+                .andExpect(jsonPath("$.msg").value("%d번 댓글 삭제 권한이 없습니다.".formatted(id)));
 
         // 권한이 없으면 댓글이 남아 있어야 한다.
         assertThat(post.findCommentById(id)).isPresent();

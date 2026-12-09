@@ -245,6 +245,36 @@ public class ApiV1PostControllerTest {
     }
 
     @Test
+    @DisplayName("글 작성, with wrong Authorization header")
+    void t15() throws Exception {
+        long countBefore = postService.count();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        post("/api/v1/posts")
+                                .header("Authorization", "key")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "title": "제목",
+                                            "content": "내용"
+                                        }
+                                        """)
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1PostController.class))
+                .andExpect(handler().methodName("write"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.resultCode").value("401-2"))
+                .andExpect(jsonPath("$.msg").value("Authorization 헤더가 Bearer 형식이 아닙니다."));
+
+        // 인증에 실패하면 글이 생성되지 않아야 한다.
+        assertThat(postService.count()).isEqualTo(countBefore);
+    }
+
+    @Test
     @DisplayName("글 수정")
     void t2() throws Exception {
         int id = 1;
@@ -323,7 +353,7 @@ public class ApiV1PostControllerTest {
                 .andExpect(handler().methodName("modify"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.resultCode").value("403-1"))
-                .andExpect(jsonPath("$.msg").value("글 수정 권한이 없습니다."));
+                .andExpect(jsonPath("$.msg").value("%d번 글 수정 권한이 없습니다.".formatted(id)));
 
         // 권한이 없으면 글이 바뀌지 않아야 한다.
         Post postAfter = postService.findById(id).get();
@@ -350,7 +380,7 @@ public class ApiV1PostControllerTest {
                 .andExpect(handler().methodName("delete"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.resultCode").value("403-2"))
-                .andExpect(jsonPath("$.msg").value("글 삭제 권한이 없습니다."));
+                .andExpect(jsonPath("$.msg").value("%d번 글 삭제 권한이 없습니다.".formatted(id)));
 
         // 권한이 없으면 글이 남아 있어야 한다.
         assertThat(postService.findById(id)).isPresent();
