@@ -318,4 +318,63 @@ public class ApiV1MemberControllerTest {
                 .andExpect(jsonPath("$.data.id").value(headerActor.getId()))
                 .andExpect(jsonPath("$.data.name").value(headerActor.getName()));
     }
+
+    @Test
+    @DisplayName("내 정보, with apiKey cookie among other cookies")
+    void t13() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .cookie(
+                                        new Cookie("theme", "dark"),
+                                        new Cookie("apiKey", actor.getApiKey()),
+                                        new Cookie("lang", "ko")
+                                )
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1MemberController.class))
+                .andExpect(handler().methodName("me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(actor.getId()));
+    }
+
+    @Test
+    @DisplayName("내 정보, with only unrelated cookie")
+    void t14() throws Exception {
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .cookie(new Cookie("theme", "dark"))
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1MemberController.class))
+                .andExpect(handler().methodName("me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.resultCode").value("401-1"))
+                .andExpect(jsonPath("$.msg").value("로그인 후 이용해주세요."));
+    }
+
+    @Test
+    @DisplayName("내 정보, with Bearer but empty apiKey")
+    void t15() throws Exception {
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer ")
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1MemberController.class))
+                .andExpect(handler().methodName("me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.resultCode").value("401-1"))
+                .andExpect(jsonPath("$.msg").value("로그인 후 이용해주세요."));
+    }
 }
