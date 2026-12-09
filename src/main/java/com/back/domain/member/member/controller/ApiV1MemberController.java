@@ -84,6 +84,10 @@ public class ApiV1MemberController {
         if (!member.getPassword().equals(reqBody.password()))
             throw new ServiceException("401-2", "비밀번호가 일치하지 않습니다.");
 
+        rq.setCookie("apiKey",
+                member.getApiKey());
+
+
         return new RsData<>(
                 "200-1",
                 "%s님 환영합니다.".formatted(member.getName()),

@@ -117,6 +117,11 @@ public class ApiV1MemberControllerTest {
                 .andExpect(jsonPath("$.data.item.modifyDate").value(Matchers.startsWith(member.getModifyDate().toString().substring(0, 20))))
                 .andExpect(jsonPath("$.data.item.name").value(member.getName()))
                 .andExpect(jsonPath("$.data.apiKey").value(member.getApiKey()));
+
+        // 로그인에 성공하면 apiKey 쿠키가 생성되어야 한다.
+        resultActions
+                .andExpect(cookie().exists("apiKey"))
+                .andExpect(cookie().value("apiKey", member.getApiKey()));
     }
 
     @Test
@@ -140,7 +145,8 @@ public class ApiV1MemberControllerTest {
                 .andExpect(handler().methodName("login"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.resultCode").value("401-1"))
-                .andExpect(jsonPath("$.msg").value("존재하지 않는 아이디입니다."));
+                .andExpect(jsonPath("$.msg").value("존재하지 않는 아이디입니다."))
+                .andExpect(cookie().doesNotExist("apiKey"));
     }
 
     @Test
@@ -164,7 +170,8 @@ public class ApiV1MemberControllerTest {
                 .andExpect(handler().methodName("login"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.resultCode").value("401-2"))
-                .andExpect(jsonPath("$.msg").value("비밀번호가 일치하지 않습니다."));
+                .andExpect(jsonPath("$.msg").value("비밀번호가 일치하지 않습니다."))
+                .andExpect(cookie().doesNotExist("apiKey"));
     }
 
     @Test
