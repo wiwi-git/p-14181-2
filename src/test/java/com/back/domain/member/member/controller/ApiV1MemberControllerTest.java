@@ -121,7 +121,11 @@ public class ApiV1MemberControllerTest {
         // 로그인에 성공하면 apiKey 쿠키가 생성되어야 한다.
         resultActions
                 .andExpect(cookie().exists("apiKey"))
-                .andExpect(cookie().value("apiKey", member.getApiKey()));
+                .andExpect(cookie().value("apiKey", member.getApiKey()))
+                // path가 "/"여야 /api/v1/posts 같은 다른 경로 요청에도 쿠키가 전송된다.
+                .andExpect(cookie().path("apiKey", "/"))
+                // HttpOnly여야 자바스크립트(XSS)로 쿠키를 읽을 수 없다.
+                .andExpect(cookie().httpOnly("apiKey", true));
     }
 
     @Test

@@ -34,6 +34,9 @@ public class Rq {
     }
 
     public void setCookie(String name, String value) {
-        res.addCookie(new Cookie(name, value));
+        Cookie cookie = new Cookie(name, value);
+        cookie.setPath("/");
+        cookie.setHttpOnly(true);
+        res.addCookie(cookie);
     }
 }
