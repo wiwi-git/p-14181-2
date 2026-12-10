@@ -9,6 +9,7 @@ import io.jsonwebtoken.security.SignatureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,8 +32,11 @@ public class AuthTokenServiceTest {
     private MemberService memberService;
     @Autowired
     private AuthTokenService authTokenService;
-    String secret = "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890";
-    int expireSeconds = 60 * 60 * 24 * 365; // 1년
+
+    @Value("${custom.jwt.secretKey}")
+    private String secret;
+    @Value("${custom.jwt.accessToken.expirationSeconds}")
+    private int expireSeconds;
 
     @Test
     @DisplayName("jjwt 최신 방식으로 JWT 생성, {name=\"Paul\", age=23}, 그리고 payload 추출")
@@ -226,6 +230,31 @@ public class AuthTokenServiceTest {
                 );
         // Ut.jwt.payload와 달리 iat, exp 같은 JWT 내부 정보는 감춘다.
         assertThat(parsedPayload).doesNotContainKeys("iat", "exp");
+    }
+
+    @Test
+    @DisplayName("설정 파일 : custom.jwt.accessToken.expirationSeconds의 SpEL \"#{60*20}\"은 1200초(20분)로 계산되어 주입된다.")
+    void t13() {
+        assertThat(expireSeconds).isEqualTo(60 * 20);
+        // HS512 서명 키는 최소 64바이트(512비트)여야 한다.
+        assertThat(secret.getBytes(StandardCharsets.UTF_8).length).isGreaterThanOrEqualTo(64);
+    }
+
+    @Test
+    @DisplayName("authTokenService.genAccessToken(member) : 설정 파일의 만료기간(20분)이 토큰에 적용된다.")
+    void t14() {
+        Member memberUser1 = memberService.findByUsername("user1").get();
+
+        String accessToken = authTokenService.genAccessToken(memberUser1);
+
+        Map<String, Object> payload = Ut.jwt.payload(secret, accessToken);
+
+        assertThat(payload).isNotNull();
+        // iat, exp는 초 단위 숫자(epoch seconds)로 들어있다.
+        long iat = ((Number) payload.get("iat")).longValue();
+        long exp = ((Number) payload.get("exp")).longValue();
+
+        assertThat(exp - iat).isEqualTo(60 * 20);
     }
 
     @Test
