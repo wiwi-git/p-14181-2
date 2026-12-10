@@ -97,31 +97,41 @@ public class AuthTokenServiceTest {
     }
 
     @Test
-    @DisplayName("Ut.jwt.toString 를 통해서 JWT 생성, {name=\"Paul\", age=23}, 그리고 jwt 유효성 체크")
+    @DisplayName("Ut.jwt.toString 를 통해서 JWT 생성, {name=\"Paul\", age=23}, 그리고 jwt 유효성 체크, 그리고 payload 추출")
     void t3() {
+        Map<String, Object> payload = Map.of("name", "Paul", "age", 23);
 
         String jwt = Ut.jwt.toString(
                 secret,
                 expireSeconds,
-                Map.of("name", "Paul", "age", 23)
+                payload
         );
 
         assertThat(jwt).isNotBlank();
 
         assertThat(Ut.jwt.isValid(secret, jwt)).isTrue();
 
-        // 같은 시크릿 키로 서명을 검증하고, 넣은 내용과 만료기간이 그대로 들어있는지 확인
-        SecretKey secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-        Claims claims = Jwts.parser()
-                .verifyWith(secretKey)
-                .build()
-                .parseSignedClaims(jwt)
-                .getPayload();
+        Map<String, Object> parsedPayload = Ut.jwt.payload(secret, jwt);
 
-        assertThat(claims.get("name", String.class)).isEqualTo("Paul");
-        assertThat(claims.get("age", Integer.class)).isEqualTo(23);
-        assertThat(claims.getExpiration().getTime() - claims.getIssuedAt().getTime())
-                .isEqualTo(1000L * expireSeconds);
+        // 넣은 내용이 그대로 들어있고, jjwt가 자동으로 넣은 발행/만료 시각도 함께 들어있다.
+        assertThat(parsedPayload)
+                .containsAllEntriesOf(payload)
+                .containsKeys("iat", "exp");
+    }
+
+    @Test
+    @DisplayName("Ut.jwt.payload : 유효하지 않은 JWT(다른 키, 만료, 잘못된 형식)는 null")
+    void t10() {
+        String otherSecret = "zyxwvutsrqponmlkjihgfedcba0987654321zyxwvutsrqponmlkjihgfedcba0987654321";
+
+        String forgedJwt = Ut.jwt.toString(otherSecret, expireSeconds, Map.of("id", 1, "username", "admin"));
+        String expiredJwt = Ut.jwt.toString(secret, -1, Map.of("name", "Paul"));
+
+        // 위조된 토큰의 내용을 믿고 꺼내 쓰면 안 되므로, payload는 아예 null을 돌려줘야 한다.
+        assertThat(Ut.jwt.payload(secret, forgedJwt)).isNull();
+        assertThat(Ut.jwt.payload(secret, expiredJwt)).isNull();
+        assertThat(Ut.jwt.payload(secret, "user1")).isNull();
+        assertThat(Ut.jwt.payload(secret, null)).isNull();
     }
 
     @Test
@@ -186,20 +196,14 @@ public class AuthTokenServiceTest {
 
         assertThat(accessToken).isNotBlank();
 
-        System.out.println("accessToken = " + accessToken);
-
         // genAccessToken이 쓰는 것과 같은 시크릿 키로 서명을 검증하고 페이로드를 꺼낸다.
-        SecretKey secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-        Claims claims = Jwts.parser()
-                .verifyWith(secretKey)
-                .build()
-                .parseSignedClaims(accessToken)
-                .getPayload();
+        Map<String, Object> payload = Ut.jwt.payload(secret, accessToken);
 
+        assertThat(payload).isNotNull();
         // JSON 숫자는 꺼낼 때 Integer로 돌아오므로 Number로 받아서 비교한다.
-        assertThat(claims.get("id", Number.class).longValue()).isEqualTo(memberUser1.getId());
-        assertThat(claims.get("username", String.class)).isEqualTo(memberUser1.getUsername());
+        assertThat(((Number) payload.get("id")).longValue()).isEqualTo(memberUser1.getId());
+        assertThat(payload.get("username")).isEqualTo(memberUser1.getUsername());
         // 비밀번호 같은 민감정보는 토큰에 들어가면 안 된다.
-        assertThat(claims).doesNotContainKey("password");
+        assertThat(payload).doesNotContainKey("password");
     }
 }

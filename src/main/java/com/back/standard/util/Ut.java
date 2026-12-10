@@ -9,6 +9,7 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class Ut {
@@ -33,6 +34,8 @@ public class Ut {
         }
 
         public static boolean isValid(String secret, String jwtStr) {
+            return payload(secret, jwtStr) != null;
+            /*
             SecretKey secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
             try {
                 Jwts.parser()
@@ -43,6 +46,21 @@ public class Ut {
                 return false;
             }
             return true;
+            */
+        }
+
+        public static Map<String, Object> payload(String secret, String jwtStr) {
+            SecretKey secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+            try {
+                return new LinkedHashMap<String, Object>(
+                        Jwts.parser().verifyWith(secretKey)
+                                .build()
+                                .parseSignedClaims(jwtStr)
+                                .getPayload()
+                );
+            } catch (Exception e) {
+                return null;
+            }
         }
     }
 }
