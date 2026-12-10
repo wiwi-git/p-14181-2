@@ -7,6 +7,7 @@ import com.back.global.exception.ServiceException;
 import com.back.global.rq.Rq;
 import com.back.global.rsData.RsData;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -107,6 +108,13 @@ public class ApiV1MemberController {
                 "%s님의 정보입니다.".formatted(actor.getName()),
                 new MemberDto(actor)
         );
+    }
+
+    @DeleteMapping("/logout")
+    public RsData<Void> logout() {
+        rq.deleteCookie("apiKey");
+
+        return new RsData<>("200-1", "로그아웃 되었습니다.");
     }
 
 }

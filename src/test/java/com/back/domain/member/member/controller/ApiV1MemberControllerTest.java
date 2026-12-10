@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
@@ -358,6 +359,52 @@ public class ApiV1MemberControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.resultCode").value("401-1"))
                 .andExpect(jsonPath("$.msg").value("로그인 후 이용해주세요."));
+    }
+
+    @Test
+    @DisplayName("로그아웃")
+    void t16() throws Exception {
+        ResultActions resultActions = mvc
+                .perform(
+                        delete("/api/v1/members/logout")
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1MemberController.class))
+                .andExpect(handler().methodName("logout"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultCode").value("200-1"))
+                .andExpect(jsonPath("$.msg").value("로그아웃 되었습니다."))
+                // 브라우저가 기존 쿠키를 지우려면 같은 이름·같은 path로, maxAge=0인 쿠키를 받아야 한다.
+                .andExpect(cookie().exists("apiKey"))
+                .andExpect(cookie().value("apiKey", ""))
+                .andExpect(cookie().maxAge("apiKey", 0))
+                .andExpect(cookie().path("apiKey", "/"))
+                .andExpect(cookie().httpOnly("apiKey", true));
+    }
+
+    @Test
+    @DisplayName("로그아웃, with apiKey cookie")
+    void t17() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        delete("/api/v1/members/logout")
+                                .cookie(new Cookie("apiKey", actor.getApiKey()))
+                )
+                .andDo(print());
+
+        // 로그인 상태(쿠키 보유)에서 로그아웃하면 쿠키를 비우고 만료시키는 응답을 받아야 한다.
+        resultActions
+                .andExpect(handler().handlerType(ApiV1MemberController.class))
+                .andExpect(handler().methodName("logout"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultCode").value("200-1"))
+                .andExpect(cookie().value("apiKey", ""))
+                .andExpect(cookie().maxAge("apiKey", 0))
+                .andExpect(cookie().path("apiKey", "/"));
     }
 
     @Test
