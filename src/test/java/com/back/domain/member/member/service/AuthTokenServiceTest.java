@@ -188,7 +188,7 @@ public class AuthTokenServiceTest {
     }
 
     @Test
-    @DisplayName("authTokenService.genAccessToken(member) : 토큰에 회원의 id, username이 들어있다.")
+    @DisplayName("authTokenService.genAccessToken(member); 토큰에 회원의 id, username이 들어있다.")
     void t4() {
         Member memberUser1 = memberService.findByUsername("user1").get();
 
@@ -205,5 +205,38 @@ public class AuthTokenServiceTest {
         assertThat(payload.get("username")).isEqualTo(memberUser1.getUsername());
         // 비밀번호 같은 민감정보는 토큰에 들어가면 안 된다.
         assertThat(payload).doesNotContainKey("password");
+    }
+
+    @Test
+    @DisplayName("authTokenService.payload(accessToken) : id, username만 꺼내준다.")
+    void t11() {
+        Member memberUser1 = memberService.findByUsername("user1").get();
+
+        String accessToken = authTokenService.genAccessToken(memberUser1);
+
+        Map<String, Object> parsedPayload = authTokenService.payload(accessToken);
+
+        // id는 int로 돌려주므로 Member의 id와 그대로 비교할 수 있다.
+        assertThat(parsedPayload)
+                .containsExactlyInAnyOrderEntriesOf(
+                        Map.of(
+                                "id", memberUser1.getId(),
+                                "username", memberUser1.getUsername()
+                        )
+                );
+        // Ut.jwt.payload와 달리 iat, exp 같은 JWT 내부 정보는 감춘다.
+        assertThat(parsedPayload).doesNotContainKeys("iat", "exp");
+    }
+
+    @Test
+    @DisplayName("authTokenService.payload(accessToken) : 유효하지 않은 토큰이면 null")
+    void t12() {
+        String otherSecret = "zyxwvutsrqponmlkjihgfedcba0987654321zyxwvutsrqponmlkjihgfedcba0987654321";
+        String forgedAccessToken = Ut.jwt.toString(otherSecret, expireSeconds, Map.of("id", 1, "username", "admin"));
+
+        assertThat(authTokenService.payload(forgedAccessToken)).isNull();
+        // 75강 대비 : apiKey가 accessToken 자리에 들어와도 예외 없이 null
+        assertThat(authTokenService.payload("user1")).isNull();
+        assertThat(authTokenService.payload(null)).isNull();
     }
 }
