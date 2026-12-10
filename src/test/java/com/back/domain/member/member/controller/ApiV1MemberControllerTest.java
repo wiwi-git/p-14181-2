@@ -2,11 +2,14 @@ package com.back.domain.member.member.controller;
 
 import com.back.domain.member.member.entity.Member;
 import com.back.domain.member.member.service.MemberService;
+import com.back.standard.util.Ut;
+import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -15,6 +18,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -30,6 +36,8 @@ public class ApiV1MemberControllerTest {
     private MemberService memberService;
     @Autowired
     private MockMvc mvc;
+    @Value("${custom.jwt.secretKey}")
+    private String jwtSecretKey;
 
     @Test
     @DisplayName("회원가입")
@@ -118,7 +126,8 @@ public class ApiV1MemberControllerTest {
                 .andExpect(jsonPath("$.data.item.createDate").value(Matchers.startsWith(member.getCreateDate().toString().substring(0, 20))))
                 .andExpect(jsonPath("$.data.item.modifyDate").value(Matchers.startsWith(member.getModifyDate().toString().substring(0, 20))))
                 .andExpect(jsonPath("$.data.item.name").value(member.getName()))
-                .andExpect(jsonPath("$.data.apiKey").value(member.getApiKey()));
+                .andExpect(jsonPath("$.data.apiKey").value(member.getApiKey()))
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty());
 
         // 로그인에 성공하면 apiKey 쿠키가 생성되어야 한다.
         resultActions
@@ -128,6 +137,24 @@ public class ApiV1MemberControllerTest {
                 .andExpect(cookie().path("apiKey", "/"))
                 // HttpOnly여야 자바스크립트(XSS)로 쿠키를 읽을 수 없다.
                 .andExpect(cookie().httpOnly("apiKey", true));
+
+        // accessToken 쿠키도 같은 조건으로 생성되고, 응답 바디의 accessToken과 같은 값이어야 한다.
+        String accessToken = JsonPath.read(
+                resultActions.andReturn().getResponse().getContentAsString(),
+                "$.data.accessToken"
+        );
+
+        resultActions
+                .andExpect(cookie().exists("accessToken"))
+                .andExpect(cookie().value("accessToken", accessToken))
+                .andExpect(cookie().path("accessToken", "/"))
+                .andExpect(cookie().httpOnly("accessToken", true));
+
+        // 발급된 accessToken에는 로그인한 회원의 정보가 들어있어야 한다.
+        Map<String, Object> payload = Ut.jwt.payload(jwtSecretKey, accessToken);
+        assertThat(payload).isNotNull();
+        assertThat(payload).containsEntry("id", member.getId());
+        assertThat(payload).containsEntry("username", member.getUsername());
     }
 
     @Test
@@ -152,7 +179,8 @@ public class ApiV1MemberControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.resultCode").value("401-1"))
                 .andExpect(jsonPath("$.msg").value("존재하지 않는 아이디입니다."))
-                .andExpect(cookie().doesNotExist("apiKey"));
+                .andExpect(cookie().doesNotExist("apiKey"))
+                .andExpect(cookie().doesNotExist("accessToken"));
     }
 
     @Test
@@ -177,7 +205,8 @@ public class ApiV1MemberControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.resultCode").value("401-2"))
                 .andExpect(jsonPath("$.msg").value("비밀번호가 일치하지 않습니다."))
-                .andExpect(cookie().doesNotExist("apiKey"));
+                .andExpect(cookie().doesNotExist("apiKey"))
+                .andExpect(cookie().doesNotExist("accessToken"));
     }
 
     @Test
@@ -381,18 +410,28 @@ public class ApiV1MemberControllerTest {
                 .andExpect(cookie().value("apiKey", ""))
                 .andExpect(cookie().maxAge("apiKey", 0))
                 .andExpect(cookie().path("apiKey", "/"))
-                .andExpect(cookie().httpOnly("apiKey", true));
+                .andExpect(cookie().httpOnly("apiKey", true))
+                // accessToken 쿠키도 같은 방식으로 삭제되어야 한다.
+                .andExpect(cookie().exists("accessToken"))
+                .andExpect(cookie().value("accessToken", ""))
+                .andExpect(cookie().maxAge("accessToken", 0))
+                .andExpect(cookie().path("accessToken", "/"))
+                .andExpect(cookie().httpOnly("accessToken", true));
     }
 
     @Test
-    @DisplayName("로그아웃, with apiKey cookie")
+    @DisplayName("로그아웃, with apiKey, accessToken cookie")
     void t17() throws Exception {
         Member actor = memberService.findByUsername("user1").get();
+        String actorAccessToken = memberService.genAccessToken(actor);
 
         ResultActions resultActions = mvc
                 .perform(
                         delete("/api/v1/members/logout")
-                                .cookie(new Cookie("apiKey", actor.getApiKey()))
+                                .cookie(
+                                        new Cookie("apiKey", actor.getApiKey()),
+                                        new Cookie("accessToken", actorAccessToken)
+                                )
                 )
                 .andDo(print());
 
@@ -404,7 +443,10 @@ public class ApiV1MemberControllerTest {
                 .andExpect(jsonPath("$.resultCode").value("200-1"))
                 .andExpect(cookie().value("apiKey", ""))
                 .andExpect(cookie().maxAge("apiKey", 0))
-                .andExpect(cookie().path("apiKey", "/"));
+                .andExpect(cookie().path("apiKey", "/"))
+                .andExpect(cookie().value("accessToken", ""))
+                .andExpect(cookie().maxAge("accessToken", 0))
+                .andExpect(cookie().path("accessToken", "/"));
     }
 
     @Test
