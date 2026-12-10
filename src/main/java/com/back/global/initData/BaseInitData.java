@@ -33,12 +33,17 @@ public class BaseInitData {
     public void work1() {
         if (memberService.count() > 0) return;
 
-        memberService.join("system", "1234", "시스템");
-        memberService.join("admin", "1234", "관리자");
-        memberService.join("user1", "1234", "유저1");
-        memberService.join("user2", "1234", "유저2");
-        memberService.join("user3", "1234", "유저3");
+        Member memberSystem = memberService.join("system", "1234", "시스템");
+        Member memberAdmin = memberService.join("admin", "1234", "관리자");
+        Member memberUser1 = memberService.join("user1", "1234", "유저1");
+        Member memberUser2 = memberService.join("user2", "1234", "유저2");
+        Member memberUser3 = memberService.join("user3", "1234", "유저3");
 
+        memberSystem.modifyApiKey(memberSystem.getUsername());
+        memberAdmin.modifyApiKey(memberAdmin.getUsername());
+        memberUser1.modifyApiKey(memberUser1.getUsername());
+        memberUser2.modifyApiKey(memberUser2.getUsername());
+        memberUser3.modifyApiKey(memberUser3.getUsername());
     }
 
     @Transactional
