@@ -4,6 +4,7 @@ import com.back.domain.member.member.entity.Member;
 import com.back.domain.member.member.service.MemberService;
 import com.back.domain.post.post.entity.Post;
 import com.back.domain.post.post.service.PostService;
+import com.back.global.app.AppConfig;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationRunner;
@@ -39,11 +40,13 @@ public class BaseInitData {
         Member memberUser2 = memberService.join("user2", "1234", "유저2");
         Member memberUser3 = memberService.join("user3", "1234", "유저3");
 
-        memberSystem.modifyApiKey(memberSystem.getUsername());
-        memberAdmin.modifyApiKey(memberAdmin.getUsername());
-        memberUser1.modifyApiKey(memberUser1.getUsername());
-        memberUser2.modifyApiKey(memberUser2.getUsername());
-        memberUser3.modifyApiKey(memberUser3.getUsername());
+        if (AppConfig.isNotProd()) {
+            memberSystem.modifyApiKey(memberSystem.getUsername());
+            memberAdmin.modifyApiKey(memberAdmin.getUsername());
+            memberUser1.modifyApiKey(memberUser1.getUsername());
+            memberUser2.modifyApiKey(memberUser2.getUsername());
+            memberUser3.modifyApiKey(memberUser3.getUsername());
+        }
     }
 
     @Transactional
