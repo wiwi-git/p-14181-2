@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -96,7 +97,7 @@ public class AuthTokenServiceTest {
     }
 
     @Test
-    @DisplayName("Ut.jwt.toString 를 통해서 JWT 생성, {name=\"Paul\", age=23}")
+    @DisplayName("Ut.jwt.toString 를 통해서 JWT 생성, {name=\"Paul\", age=23}, 그리고 jwt 유효성 체크")
     void t3() {
 
         String jwt = Ut.jwt.toString(
@@ -107,7 +108,7 @@ public class AuthTokenServiceTest {
 
         assertThat(jwt).isNotBlank();
 
-        System.out.println("jwt = " + jwt);
+        assertThat(Ut.jwt.isValid(secret, jwt)).isTrue();
 
         // 같은 시크릿 키로 서명을 검증하고, 넣은 내용과 만료기간이 그대로 들어있는지 확인
         SecretKey secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
@@ -121,6 +122,59 @@ public class AuthTokenServiceTest {
         assertThat(claims.get("age", Integer.class)).isEqualTo(23);
         assertThat(claims.getExpiration().getTime() - claims.getIssuedAt().getTime())
                 .isEqualTo(1000L * expireSeconds);
+    }
+
+    @Test
+    @DisplayName("Ut.jwt.isValid : 다른 시크릿 키로 서명된 JWT는 false")
+    void t6() {
+        String otherSecret = "zyxwvutsrqponmlkjihgfedcba0987654321zyxwvutsrqponmlkjihgfedcba0987654321";
+
+        String forgedJwt = Ut.jwt.toString(
+                otherSecret,
+                expireSeconds,
+                Map.of("id", 1, "username", "admin")
+        );
+
+        assertThat(Ut.jwt.isValid(secret, forgedJwt)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Ut.jwt.isValid : payload를 조작한 JWT는 false")
+    void t7() {
+        String jwt = Ut.jwt.toString(
+                secret,
+                expireSeconds,
+                Map.of("id", 3, "username", "user1")
+        );
+
+        // 헤더.페이로드.서명 중 페이로드만 {"id":1,"username":"admin"}으로 바꿔치기 (서명은 그대로)
+        String[] parts = jwt.split("\\.");
+        String tamperedPayload = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{\"id\":1,\"username\":\"admin\"}".getBytes(StandardCharsets.UTF_8));
+        String tamperedJwt = parts[0] + "." + tamperedPayload + "." + parts[2];
+
+        assertThat(Ut.jwt.isValid(secret, tamperedJwt)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Ut.jwt.isValid : 만료된 JWT는 false")
+    void t8() {
+        // 만료기간을 음수로 주면 발급 시점에 이미 만료된 토큰이 만들어진다.
+        String expiredJwt = Ut.jwt.toString(
+                secret,
+                -1,
+                Map.of("name", "Paul")
+        );
+
+        assertThat(Ut.jwt.isValid(secret, expiredJwt)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Ut.jwt.isValid : JWT 형식이 아닌 문자열, 빈 문자열, null은 false")
+    void t9() {
+        assertThat(Ut.jwt.isValid(secret, "user1")).isFalse();
+        assertThat(Ut.jwt.isValid(secret, "")).isFalse();
+        assertThat(Ut.jwt.isValid(secret, null)).isFalse();
     }
 
     @Test
