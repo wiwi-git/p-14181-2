@@ -1,5 +1,6 @@
 package com.back.domain.member.member.service;
 
+import com.back.domain.member.member.entity.Member;
 import com.back.standard.util.Ut;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
@@ -22,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("test")
 @Transactional
 public class AuthTokenServiceTest {
+    @Autowired
+    private MemberService memberService;
     @Autowired
     private AuthTokenService authTokenService;
     String secret = "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890";
@@ -78,5 +81,31 @@ public class AuthTokenServiceTest {
         assertThat(claims.get("age", Integer.class)).isEqualTo(23);
         assertThat(claims.getExpiration().getTime() - claims.getIssuedAt().getTime())
                 .isEqualTo(1000L * expireSeconds);
+    }
+
+    @Test
+    @DisplayName("authTokenService.genAccessToken(member) : 토큰에 회원의 id, username이 들어있다.")
+    void t4() {
+        Member memberUser1 = memberService.findByUsername("user1").get();
+
+        String accessToken = authTokenService.genAccessToken(memberUser1);
+
+        assertThat(accessToken).isNotBlank();
+
+        System.out.println("accessToken = " + accessToken);
+
+        // genAccessToken이 쓰는 것과 같은 시크릿 키로 서명을 검증하고 페이로드를 꺼낸다.
+        SecretKey secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        Claims claims = Jwts.parser()
+                .verifyWith(secretKey)
+                .build()
+                .parseSignedClaims(accessToken)
+                .getPayload();
+
+        // JSON 숫자는 꺼낼 때 Integer로 돌아오므로 Number로 받아서 비교한다.
+        assertThat(claims.get("id", Number.class).longValue()).isEqualTo(memberUser1.getId());
+        assertThat(claims.get("username", String.class)).isEqualTo(memberUser1.getUsername());
+        // 비밀번호 같은 민감정보는 토큰에 들어가면 안 된다.
+        assertThat(claims).doesNotContainKey("password");
     }
 }
