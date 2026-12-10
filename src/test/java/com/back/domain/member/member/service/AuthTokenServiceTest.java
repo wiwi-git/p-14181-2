@@ -5,6 +5,7 @@ import com.back.standard.util.Ut;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import io.jsonwebtoken.security.SignatureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,9 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -31,7 +34,7 @@ public class AuthTokenServiceTest {
     int expireSeconds = 60 * 60 * 24 * 365; // 1년
 
     @Test
-    @DisplayName("jjwt 최신 방식으로 JWT 생성, {name=\"Paul\", age=23}")
+    @DisplayName("jjwt 최신 방식으로 JWT 생성, {name=\"Paul\", age=23}, 그리고 payload 추출")
     void t2() {
         // 토큰 만료기간: 1년
         long expireMillis = 1000L * expireSeconds;
@@ -43,8 +46,13 @@ public class AuthTokenServiceTest {
         Date issuedAt = new Date();
         Date expiration = new Date(issuedAt.getTime() + expireMillis);
 
+        Map<String, Object> payload = Map.of(
+                "name", "Paul",
+                "age", 23
+        );
+
         String jwt = Jwts.builder()
-                .claims(Map.of("name", "Paul", "age", 23)) // 내용
+                .claims(payload) // 내용
                 .issuedAt(issuedAt) // 생성날짜
                 .expiration(expiration) // 만료날짜
                 .signWith(secretKey) // 키 서명
@@ -52,7 +60,39 @@ public class AuthTokenServiceTest {
 
         assertThat(jwt).isNotBlank();
 
-        System.out.println("jwt = " + jwt);
+        // 유효성 체크 : 같은 시크릿 키로 서명을 다시 계산해서 비교한다. 위조/만료면 여기서 예외가 발생한다.
+        Claims claims = Jwts.parser()
+                .verifyWith(secretKey)
+                .build()
+                .parseSignedClaims(jwt)
+                .getPayload();
+
+        // payload 추출 : Claims는 Map이므로 일반 Map으로 옮겨 담을 수 있다. (iat, exp도 함께 들어있다.)
+        Map<String, Object> parsedPayload = new LinkedHashMap<>(claims);
+
+        assertThat(parsedPayload)
+                .containsAllEntriesOf(payload);
+    }
+
+    @Test
+    @DisplayName("다른 시크릿 키로 서명된 JWT는 유효성 체크에서 실패한다.")
+    void t5() {
+        String otherSecret = "zyxwvutsrqponmlkjihgfedcba0987654321zyxwvutsrqponmlkjihgfedcba0987654321";
+
+        // 해커가 자기 키로 만든 토큰이라고 가정
+        String forgedJwt = Ut.jwt.toString(
+                otherSecret,
+                expireSeconds,
+                Map.of("id", 1, "username", "admin")
+        );
+
+        SecretKey secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+
+        assertThatThrownBy(() -> Jwts.parser()
+                .verifyWith(secretKey)
+                .build()
+                .parseSignedClaims(forgedJwt)
+        ).isInstanceOf(SignatureException.class);
     }
 
     @Test
