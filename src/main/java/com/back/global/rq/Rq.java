@@ -95,7 +95,7 @@ public class Rq {
         res.addCookie(cookie);
     }
 
-    private String getCookie(String name, String defaultValue) {
+    public String getCookie(String name, String defaultValue) {
         return Optional.ofNullable(req.getCookies())
                 .flatMap(cookies -> Arrays.stream(cookies)
                         .filter(cookie -> cookie.getName().equals(name))
@@ -105,7 +105,7 @@ public class Rq {
                 ).orElse(defaultValue);
     }
 
-    private String getHeader(String name, String defaultValue) {
+    public String getHeader(String name, String defaultValue) {
         return Optional
                 .ofNullable(req.getHeader(name))
                 .filter(headerValue -> !headerValue.isBlank())
