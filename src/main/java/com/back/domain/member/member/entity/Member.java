@@ -26,6 +26,11 @@ public class Member extends BaseEntity {
         this.apiKey = UUID.randomUUID().toString();
     }
 
+    public Member(int id, String username) {
+        setId(id);
+        this.username = username;
+    }
+
     public String getName() {
         return nickname;
     }

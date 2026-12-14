@@ -45,7 +45,9 @@ public class Rq {
             Map<String, Object> payload = memberService.payload(accessToken);
             if (payload != null) {
                 int id = (int) payload.get("id");
-                member = memberService.findById(id).orElse(null);
+//                member = memberService.findById(id).orElse(null);
+                String username = (String) payload.get("username");
+                member = new Member(id, username);
             }
         }
 
