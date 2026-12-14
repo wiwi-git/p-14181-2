@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -721,5 +722,122 @@ public class ApiV1MemberControllerTest {
                 .andExpect(jsonPath("$.msg").value("새이름님의 정보입니다."))
                 .andExpect(jsonPath("$.data.id").value(actor.getId()))
                 .andExpect(jsonPath("$.data.name").value("새이름"));
+    }
+
+    @Test
+    @DisplayName("내 정보, with valid apiKey, with wrong accessToken header : apiKey로 인증하고 accessToken을 재발급한다.")
+    void t29() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer " + actor.getApiKey() + " wrong-access-token")
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1MemberController.class))
+                .andExpect(handler().methodName("me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(actor.getId()))
+                .andExpect(cookie().path("accessToken", "/"))
+                .andExpect(cookie().httpOnly("accessToken", true))
+                .andExpect(result -> assertReissuedAccessToken(result.getResponse(), actor));
+    }
+
+    @Test
+    @DisplayName("내 정보, with valid apiKey cookie, with wrong accessToken cookie : apiKey로 인증하고 accessToken을 재발급한다.")
+    void t30() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .cookie(
+                                        new Cookie("apiKey", actor.getApiKey()),
+                                        new Cookie("accessToken", "wrong-access-token")
+                                )
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1MemberController.class))
+                .andExpect(handler().methodName("me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(actor.getId()))
+                .andExpect(cookie().path("accessToken", "/"))
+                .andExpect(cookie().httpOnly("accessToken", true))
+                .andExpect(result -> assertReissuedAccessToken(result.getResponse(), actor));
+    }
+
+    @Test
+    @DisplayName("내 정보, with valid accessToken : accessToken이 유효하면 재발급하지 않는다.")
+    void t31() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+        String actorAccessToken = memberService.genAccessToken(actor);
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer " + actor.getApiKey() + " " + actorAccessToken)
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Authorization"))
+                .andExpect(cookie().doesNotExist("accessToken"));
+    }
+
+    @Test
+    @DisplayName("내 정보, with apiKey only : accessToken을 보내지 않았다면 재발급하지 않는다.")
+    void t32() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer " + actor.getApiKey())
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Authorization"))
+                .andExpect(cookie().doesNotExist("accessToken"));
+    }
+
+    @Test
+    @DisplayName("내 정보, with wrong apiKey, with wrong accessToken : 둘 다 틀리면 재발급 없이 401-3")
+    void t33() throws Exception {
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer wrong-api-key wrong-access-token")
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.resultCode").value("401-3"))
+                .andExpect(header().doesNotExist("Authorization"))
+                .andExpect(cookie().doesNotExist("accessToken"));
+    }
+
+    // 재발급된 accessToken: 응답 헤더와 쿠키에 같은 값이 실리고, 우리 키로 서명된 해당 회원의 토큰이어야 한다.
+    private void assertReissuedAccessToken(MockHttpServletResponse response, Member actor) {
+        String headerAuthorization = response.getHeader("Authorization");
+        Cookie accessTokenCookie = response.getCookie("accessToken");
+
+        assertThat(headerAuthorization).isNotBlank();
+        assertThat(accessTokenCookie).isNotNull();
+        assertThat(accessTokenCookie.getValue()).isEqualTo(headerAuthorization);
+
+        Map<String, Object> payload = Ut.jwt.payload(jwtSecretKey, headerAuthorization);
+        assertThat(payload).isNotNull();
+        assertThat(payload).containsEntry("id", actor.getId());
+        assertThat(payload).containsEntry("username", actor.getUsername());
+        assertThat(payload).containsEntry("name", actor.getName());
     }
 }
