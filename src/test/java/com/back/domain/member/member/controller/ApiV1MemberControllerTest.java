@@ -672,4 +672,54 @@ public class ApiV1MemberControllerTest {
                 .andExpect(jsonPath("$.data.id").value(actor.getId()))
                 .andExpect(jsonPath("$.data.name").value(actor.getName()));
     }
+
+    @Test
+    @DisplayName("내 정보, with valid accessToken : 토큰에 없는 createDate, modifyDate도 DB에서 가져와 응답한다.")
+    void t27() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+        String actorAccessToken = memberService.genAccessToken(actor);
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer wrong-api-key " + actorAccessToken)
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1MemberController.class))
+                .andExpect(handler().methodName("me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultCode").value("200-1"))
+                .andExpect(jsonPath("$.data.id").value(actor.getId()))
+                .andExpect(jsonPath("$.data.createDate").value(Matchers.startsWith(actor.getCreateDate().toString().substring(0, 20))))
+                .andExpect(jsonPath("$.data.modifyDate").value(Matchers.startsWith(actor.getModifyDate().toString().substring(0, 20))));
+    }
+
+    @Test
+    @DisplayName("내 정보, with valid accessToken : 토큰 발급 후 이름이 바뀌어도 최신 이름을 응답한다.")
+    void t28() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+        // 토큰에는 발급 당시 이름("유저1")이 들어간다.
+        String actorAccessToken = memberService.genAccessToken(actor);
+
+        // 토큰 발급 이후 이름이 바뀐 상황
+        actor.setName("새이름");
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer wrong-api-key " + actorAccessToken)
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1MemberController.class))
+                .andExpect(handler().methodName("me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultCode").value("200-1"))
+                .andExpect(jsonPath("$.msg").value("새이름님의 정보입니다."))
+                .andExpect(jsonPath("$.data.id").value(actor.getId()))
+                .andExpect(jsonPath("$.data.name").value("새이름"));
+    }
 }
