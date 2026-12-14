@@ -14,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -39,6 +40,9 @@ public class ApiV1MemberControllerTest {
     private MockMvc mvc;
     @Value("${custom.jwt.secretKey}")
     private String jwtSecretKey;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @Test
     @DisplayName("회원가입")
@@ -70,6 +74,11 @@ public class ApiV1MemberControllerTest {
                 .andExpect(jsonPath("$.data.createDate").value(Matchers.startsWith(member.getCreateDate().toString().substring(0, 20))))
                 .andExpect(jsonPath("$.data.modifyDate").value(Matchers.startsWith(member.getModifyDate().toString().substring(0, 20))))
                 .andExpect(jsonPath("$.data.name").value(member.getName()));
+
+        // 비밀번호는 평문이 아니라 BCrypt로 암호화되어 저장된다.
+        assertThat(member.getPassword()).isNotEqualTo("1234");
+        assertThat(member.getPassword()).startsWith("$2");
+        assertThat(passwordEncoder.matches("1234", member.getPassword())).isTrue();
     }
 
     @Test
