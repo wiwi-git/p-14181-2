@@ -29,12 +29,17 @@ public class ApiV1AdmMemberControllerTest {
     @Autowired
     private MockMvc mvc;
 
+    private String apiKeyOf(String username) {
+        return memberService.findByUsername(username).get().getApiKey();
+    }
+
     @Test
     @DisplayName("다건조회")
     void t1() throws Exception {
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/members")
+                                .header("Authorization", "Bearer " + apiKeyOf("admin"))
                 )
                 .andDo(print());
 
@@ -58,6 +63,39 @@ public class ApiV1AdmMemberControllerTest {
     }
 
     @Test
+    @DisplayName("다건조회, without permission")
+    void t3() throws Exception {
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/adm/members")
+                                .header("Authorization", "Bearer " + apiKeyOf("user1"))
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1AdmMemberController.class))
+                .andExpect(handler().methodName("getItems"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.resultCode").value("403-1"))
+                .andExpect(jsonPath("$.msg").value("권한이 없습니다."));
+    }
+
+    @Test
+    @DisplayName("다건조회, without login")
+    void t5() throws Exception {
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/adm/members")
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.resultCode").value("401-1"))
+                .andExpect(jsonPath("$.msg").value("로그인 후 이용해주세요."));
+    }
+
+    @Test
     @DisplayName("단건조회")
     void t2() throws Exception {
         int id = 1;
@@ -65,6 +103,7 @@ public class ApiV1AdmMemberControllerTest {
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/members/" + id)
+                                .header("Authorization", "Bearer " + apiKeyOf("admin"))
                 )
                 .andDo(print());
 
@@ -79,5 +118,25 @@ public class ApiV1AdmMemberControllerTest {
                 .andExpect(jsonPath("$.modifyDate").value(Matchers.startsWith(member.getModifyDate().toString().substring(0, 20))))
                 .andExpect(jsonPath("$.username").value(member.getUsername()))
                 .andExpect(jsonPath("$.name").value(member.getName()));
+    }
+
+    @Test
+    @DisplayName("단건조회, without permission")
+    void t4() throws Exception {
+        int id = 1;
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/adm/members/" + id)
+                                .header("Authorization", "Bearer " + apiKeyOf("user1"))
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1AdmMemberController.class))
+                .andExpect(handler().methodName("getItem"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.resultCode").value("403-1"))
+                .andExpect(jsonPath("$.msg").value("권한이 없습니다."));
     }
 }
