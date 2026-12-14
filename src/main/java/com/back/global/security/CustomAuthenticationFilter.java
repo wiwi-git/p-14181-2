@@ -55,6 +55,15 @@ public class CustomAuthenticationFilter extends OncePerRequestFilter {
         logger.debug("apiKey : " + apiKey);
         logger.debug("accessToken : " + accessToken);
 
+        boolean isApiKeyExists = !apiKey.isBlank();
+        boolean isAccessTokenExists = !accessToken.isBlank();
+
+        // 로그인 안 한 요청도 일단 통과시킨다. 로그인이 필요한지는 이후 단계에서 판단한다.
+        if (!isApiKeyExists && !isAccessTokenExists) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         filterChain.doFilter(request, response);
     }
 }
