@@ -155,6 +155,7 @@ public class ApiV1MemberControllerTest {
         assertThat(payload).isNotNull();
         assertThat(payload).containsEntry("id", member.getId());
         assertThat(payload).containsEntry("username", member.getUsername());
+        assertThat(payload).containsEntry("name", member.getName());
     }
 
     @Test
@@ -653,7 +654,7 @@ public class ApiV1MemberControllerTest {
         String forgedAccessToken = Ut.jwt.toString(
                 "zyxwvutsrqponmlkjihgfedcba0987654321zyxwvutsrqponmlkjihgfedcba0987654321",
                 60 * 20,
-                Map.of("id", admin.getId(), "username", admin.getUsername())
+                Map.of("id", admin.getId(), "username", admin.getUsername(), "name", admin.getName())
         );
 
         ResultActions resultActions = mvc

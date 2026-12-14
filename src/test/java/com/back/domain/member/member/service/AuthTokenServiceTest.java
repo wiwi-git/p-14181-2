@@ -192,7 +192,7 @@ public class AuthTokenServiceTest {
     }
 
     @Test
-    @DisplayName("authTokenService.genAccessToken(member); 토큰에 회원의 id, username이 들어있다.")
+    @DisplayName("authTokenService.genAccessToken(member); 토큰에 회원의 id, username, name이 들어있다.")
     void t4() {
         Member memberUser1 = memberService.findByUsername("user1").get();
 
@@ -207,12 +207,13 @@ public class AuthTokenServiceTest {
         // JSON 숫자는 꺼낼 때 Integer로 돌아오므로 Number로 받아서 비교한다.
         assertThat(((Number) payload.get("id")).longValue()).isEqualTo(memberUser1.getId());
         assertThat(payload.get("username")).isEqualTo(memberUser1.getUsername());
+        assertThat(payload.get("name")).isEqualTo(memberUser1.getName());
         // 비밀번호 같은 민감정보는 토큰에 들어가면 안 된다.
         assertThat(payload).doesNotContainKey("password");
     }
 
     @Test
-    @DisplayName("authTokenService.payload(accessToken) : id, username만 꺼내준다.")
+    @DisplayName("authTokenService.payload(accessToken) : id, username, name만 꺼내준다.")
     void t11() {
         Member memberUser1 = memberService.findByUsername("user1").get();
 
@@ -225,7 +226,8 @@ public class AuthTokenServiceTest {
                 .containsExactlyInAnyOrderEntriesOf(
                         Map.of(
                                 "id", memberUser1.getId(),
-                                "username", memberUser1.getUsername()
+                                "username", memberUser1.getUsername(),
+                                "name", memberUser1.getName()
                         )
                 );
         // Ut.jwt.payload와 달리 iat, exp 같은 JWT 내부 정보는 감춘다.
