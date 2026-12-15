@@ -64,7 +64,7 @@ public class ApiV1AdmMemberControllerTest {
     }
 
     @Test
-    @DisplayName("다건조회, without permission")
+    @DisplayName("다건조회, without permission : 시큐리티가 컨트롤러 전에 입구컷한다.")
     void t3() throws Exception {
         ResultActions resultActions = mvc
                 .perform(
@@ -74,11 +74,10 @@ public class ApiV1AdmMemberControllerTest {
                 .andDo(print());
 
         resultActions
-                .andExpect(handler().handlerType(ApiV1AdmMemberController.class))
-                .andExpect(handler().methodName("getItems"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.resultCode").value("403-1"))
-                .andExpect(jsonPath("$.msg").value("권한이 없습니다."));
+                .andExpect(jsonPath("$.msg").value("권한이 없습니다."))
+                .andExpect(result -> assertThat(result.getHandler()).isNull());
     }
 
     @Test
@@ -151,8 +150,6 @@ public class ApiV1AdmMemberControllerTest {
                 .andDo(print());
 
         resultActions
-                .andExpect(handler().handlerType(ApiV1AdmMemberController.class))
-                .andExpect(handler().methodName("getItem"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.resultCode").value("403-1"))
                 .andExpect(jsonPath("$.msg").value("권한이 없습니다."));
