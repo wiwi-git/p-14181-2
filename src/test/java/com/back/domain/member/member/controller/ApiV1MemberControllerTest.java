@@ -611,7 +611,7 @@ public class ApiV1MemberControllerTest {
     }
 
     @Test
-    @DisplayName("내 정보, with only accessToken cookie : apiKey가 없으면 accessToken이 유효해도 401-1")
+    @DisplayName("내 정보, with only accessToken cookie : 122강부터 필터가 인증하므로 apiKey 없이 유효한 accessToken만 있어도 인증된다.")
     void t25() throws Exception {
         Member actor = memberService.findByUsername("user1").get();
         String actorAccessToken = memberService.genAccessToken(actor);
@@ -626,9 +626,26 @@ public class ApiV1MemberControllerTest {
         resultActions
                 .andExpect(handler().handlerType(ApiV1MemberController.class))
                 .andExpect(handler().methodName("me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(actor.getId()))
+                .andExpect(jsonPath("$.name").value(actor.getName()));
+    }
+
+    @Test
+    @DisplayName("내 정보, with only wrong accessToken cookie : apiKey도 없고 accessToken도 무효면 401-3")
+    void t36() throws Exception {
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .cookie(new Cookie("accessToken", "wrong-access-token"))
+                )
+                .andDo(print());
+
+        resultActions
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.resultCode").value("401-1"))
-                .andExpect(jsonPath("$.msg").value("로그인 후 이용해주세요."));
+                .andExpect(jsonPath("$.resultCode").value("401-3"))
+                .andExpect(jsonPath("$.msg").value("API 키가 유효하지 않습니다."))
+                .andExpect(result -> assertThat(result.getHandler()).isNull());
     }
 
     @Test
