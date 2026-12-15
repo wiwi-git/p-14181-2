@@ -283,4 +283,44 @@ public class ApiV1PostCommentControllerTest {
                 .andExpect(jsonPath("$.data.authorName").value(actor.getName()))
                 .andExpect(jsonPath("$.data.content").value("내용"));
     }
+
+    @Test
+    @DisplayName("댓글 작성, without login : 시큐리티가 컨트롤러 전에 입구컷한다.")
+    void t9() throws Exception {
+        int postId = 1;
+        int beforeCount = postService.findById(postId).get().getComments().size();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        post("/api/v1/posts/%d/comments".formatted(postId))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "content": "내용"
+                                        }
+                                        """)
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.resultCode").value("401-1"))
+                .andExpect(jsonPath("$.msg").value("로그인 후 이용해주세요."))
+                .andExpect(result -> assertThat(result.getHandler()).isNull());
+
+        assertThat(postService.findById(postId).get().getComments()).hasSize(beforeCount);
+    }
+
+    @Test
+    @DisplayName("댓글 다건조회, without login : 조회 API는 로그인 없이 가능하다.")
+    void t10() throws Exception {
+        mvc
+                .perform(
+                        get("/api/v1/posts/1/comments")
+                )
+                .andDo(print())
+                .andExpect(handler().handlerType(ApiV1PostCommentController.class))
+                .andExpect(handler().methodName("getItems"))
+                .andExpect(status().isOk());
+    }
 }

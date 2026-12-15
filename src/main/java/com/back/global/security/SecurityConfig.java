@@ -3,6 +3,7 @@ package com.back.global.security;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
@@ -19,12 +20,29 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests(
                         auth -> auth
-                                .requestMatchers("/favicon.ico").permitAll()
-                                .requestMatchers("/h2-console/**").permitAll()
-                                // 위에 있는 룰이 먼저 적용된다. 이 줄이 "/**" permitAll 아래로 가면 관리자 체크가 무시된다.
+                                // 로그인 없이 볼 수 있는 조회 API
+                                .requestMatchers(
+                                        HttpMethod.GET,
+                                        "/api/*/posts",
+                                        "/api/*/posts/{id:\\d+}",
+                                        "/api/*/posts/{postId:\\d+}/comments",
+                                        "/api/*/posts/{postId:\\d+}/comments/{id:\\d+}"
+                                ).permitAll()
+                                // 로그인, 로그아웃, 회원가입은 로그인 전에 쓰는 API
+                                .requestMatchers(
+                                        "/api/*/members/login",
+                                        "/api/*/members/logout"
+                                ).permitAll()
+                                .requestMatchers(
+                                        HttpMethod.POST,
+                                        "/api/*/members"
+                                ).permitAll()
+                                // 위에 있는 룰이 먼저 적용된다.
                                 .requestMatchers("/api/*/adm/**").hasRole("ADMIN")
-                                .requestMatchers("/**").permitAll()
-                                .anyRequest().authenticated()
+                                // 나머지 API는 모두 로그인 필요
+                                .requestMatchers("/api/*/**").authenticated()
+                                // API가 아닌 요청(홈, h2-console, swagger 등)은 허용
+                                .anyRequest().permitAll()
                 )
                 .headers(
                         headers -> headers
