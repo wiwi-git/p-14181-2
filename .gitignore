@@ -42,4 +42,5 @@ db_dev.trace.db
 db_dev.lock.db
 
 ### Docs ###
-docs/
+docs/*
+!docs/spring-security/
