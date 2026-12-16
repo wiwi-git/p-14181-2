@@ -11,6 +11,10 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.List;
 
 @Configuration
 @RequiredArgsConstructor
@@ -20,6 +24,9 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) {
         http
+                // CORS는 시큐리티 필터 단계에서 처리해야 한다.
+                // (WebMvcConfig에만 두면 인증이 필요한 API의 preflight(OPTIONS)가 시큐리티에서 먼저 401로 막힐 수 있다.)
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(
                         auth -> auth
                                 // 로그인 없이 볼 수 있는 조회 API
@@ -95,5 +102,27 @@ public class SecurityConfig {
                 );
 
         return http.build();
+    }
+
+    @Bean
+    public UrlBasedCorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+
+        // 허용할 오리진(프론트엔드 주소)
+        configuration.setAllowedOrigins(List.of("https://cdpn.io", "http://localhost:3000"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+
+        // 쿠키(apiKey, accessToken)를 주고받을 수 있도록 자격 증명 허용
+        // 이때는 allowedOrigins에 "*"를 쓸 수 없다.
+        configuration.setAllowCredentials(true);
+
+        // 허용할 요청 헤더 (Authorization, Content-Type 등)
+        configuration.setAllowedHeaders(List.of("*"));
+
+        // /api/** 경로에만 이 CORS 설정 적용
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", configuration);
+
+        return source;
     }
 }
