@@ -109,6 +109,7 @@ public class ApiV1MemberController {
 
     @GetMapping("/me")
     @Transactional(readOnly = true)
+    @Operation(summary = "내 정보")
     public MemberWithUsernameDto me() {
         Member actor = memberService.findById(rq.getActor().getId()).get();
 
@@ -116,6 +117,7 @@ public class ApiV1MemberController {
     }
 
     @DeleteMapping("/logout")
+    @Operation(summary = "로그아웃")
     public RsData<Void> logout() {
         rq.deleteCookie("apiKey");
         rq.deleteCookie("accessToken");
