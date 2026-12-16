@@ -13,15 +13,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -123,15 +120,11 @@ public class CustomAuthenticationFilter extends OncePerRequestFilter {
         }
 
         // 우리 방식으로 인증한 회원을 시큐리티가 이해할 수 있는 형태(UserDetails)로 바꾼다.
-        // 시큐리티가 인가를 할 수 있도록 관리자라면 ROLE_ADMIN 권한을 준다.
-        Collection<? extends GrantedAuthority> authorities = member.isAdmin() ?
-                List.of(new SimpleGrantedAuthority("ROLE_ADMIN")) : List.of();
-
         UserDetails user = new SecurityUser(
                 member.getId(),
                 member.getUsername(),
                 member.getName(),
-                authorities
+                member.getAuthorities() // 관리자라면 ROLE_ADMIN
         );
 
         Authentication authentication = new UsernamePasswordAuthenticationToken(

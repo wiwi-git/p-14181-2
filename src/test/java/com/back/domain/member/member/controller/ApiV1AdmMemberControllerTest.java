@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -30,17 +31,13 @@ public class ApiV1AdmMemberControllerTest {
     @Autowired
     private MockMvc mvc;
 
-    private String apiKeyOf(String username) {
-        return memberService.findByUsername(username).get().getApiKey();
-    }
-
     @Test
     @DisplayName("다건조회")
+    @WithUserDetails("admin")
     void t1() throws Exception {
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/members")
-                                .header("Authorization", "Bearer " + apiKeyOf("admin"))
                 )
                 .andDo(print());
 
@@ -65,11 +62,11 @@ public class ApiV1AdmMemberControllerTest {
 
     @Test
     @DisplayName("다건조회, without permission : 시큐리티가 컨트롤러 전에 입구컷한다.")
+    @WithUserDetails("user1")
     void t3() throws Exception {
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/members")
-                                .header("Authorization", "Bearer " + apiKeyOf("user1"))
                 )
                 .andDo(print());
 
@@ -114,13 +111,13 @@ public class ApiV1AdmMemberControllerTest {
 
     @Test
     @DisplayName("단건조회")
+    @WithUserDetails("admin")
     void t2() throws Exception {
         int id = 1;
 
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/members/" + id)
-                                .header("Authorization", "Bearer " + apiKeyOf("admin"))
                 )
                 .andDo(print());
 
@@ -139,13 +136,13 @@ public class ApiV1AdmMemberControllerTest {
 
     @Test
     @DisplayName("단건조회, without permission")
+    @WithUserDetails("user1")
     void t4() throws Exception {
         int id = 1;
 
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/members/" + id)
-                                .header("Authorization", "Bearer " + apiKeyOf("user1"))
                 )
                 .andDo(print());
 

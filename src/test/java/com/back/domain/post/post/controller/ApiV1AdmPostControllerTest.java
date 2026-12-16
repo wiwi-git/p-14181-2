@@ -1,12 +1,12 @@
 package com.back.domain.post.post.controller;
 
-import com.back.domain.member.member.service.MemberService;
 import com.back.domain.post.post.service.PostService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -27,20 +27,13 @@ public class ApiV1AdmPostControllerTest {
     @Autowired
     private PostService postService;
 
-    @Autowired
-    private MemberService memberService;
-
-    private String apiKeyOf(String username) {
-        return memberService.findByUsername(username).get().getApiKey();
-    }
-
     @Test
     @DisplayName("count")
+    @WithUserDetails("admin")
     void t1() throws Exception {
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/posts/count")
-                                .header("Authorization", "Bearer " + apiKeyOf("admin"))
                 )
                 .andDo(print());
 
@@ -53,11 +46,11 @@ public class ApiV1AdmPostControllerTest {
 
     @Test
     @DisplayName("count, without permission")
+    @WithUserDetails("user1")
     void t2() throws Exception {
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/posts/count")
-                                .header("Authorization", "Bearer " + apiKeyOf("user1"))
                 )
                 .andDo(print());
 

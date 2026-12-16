@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -41,19 +42,14 @@ public class ApiV1PostControllerTest {
     }
 
     // 작성자가 아닌 회원의 apiKey
-    private String otherMemberApiKey(Member author) {
-        String otherUsername = "user1".equals(author.getUsername()) ? "user2" : "user1";
-        return memberService.findByUsername(otherUsername).get().getApiKey();
-    }
-
 
     @Test
     @DisplayName("글 작성")
+    @WithUserDetails("user1")
     void t1() throws Exception {
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
-                                .header("Authorization", "Bearer " + user1ApiKey())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -179,11 +175,11 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 작성, without title")
+    @WithUserDetails("user1")
     void t7() throws Exception {
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
-                                .header("Authorization", "Bearer " + user1ApiKey())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -207,11 +203,11 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 작성, without content")
+    @WithUserDetails("user1")
     void t8() throws Exception {
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
-                                .header("Authorization", "Bearer " + user1ApiKey())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -235,6 +231,7 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 작성, with wrong json syntax")
+    @WithUserDetails("user1")
     void t9() throws Exception {
 
         String wrongJsonBody = """
@@ -246,7 +243,6 @@ public class ApiV1PostControllerTest {
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
-                                .header("Authorization", "Bearer " + user1ApiKey())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(wrongJsonBody)
                 )
@@ -259,8 +255,6 @@ public class ApiV1PostControllerTest {
                 .andExpect(jsonPath("$.resultCode").value("400-1"))
                 .andExpect(jsonPath("$.msg").value("요청 본문이 올바르지 않습니다.".stripIndent().trim()));
     }
-
-
 
     @Test
     @DisplayName("글 작성, with blank Authorization header")
@@ -364,15 +358,14 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 수정")
+    @WithUserDetails("user1")
     void t2() throws Exception {
         int id = 1;
         Post post = postService.findById(id).get();
-        String actorApiKey = post.getAuthor().getApiKey();
 
         ResultActions resultActions = mvc
                 .perform(
                         put("/api/v1/posts/" + id)
-                                .header("Authorization", "Bearer " + actorApiKey)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -393,15 +386,14 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 삭제")
+    @WithUserDetails("user1")
     void t3() throws Exception {
         int id = 1;
         Post post = postService.findById(id).get();
-        String actorApiKey = post.getAuthor().getApiKey();
 
         ResultActions resultActions = mvc
                 .perform(
                         delete("/api/v1/posts/" + id)
-                                .header("Authorization", "Bearer " + actorApiKey)
                 )
                 .andDo(print());
 
@@ -415,17 +407,16 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 수정, without permission")
+    @WithUserDetails("user2")
     void t13() throws Exception {
         int id = 1;
         Post post = postService.findById(id).get();
         String oldTitle = post.getTitle();
         String oldContent = post.getContent();
-        String actorApiKey = otherMemberApiKey(post.getAuthor());
 
         ResultActions resultActions = mvc
                 .perform(
                         put("/api/v1/posts/" + id)
-                                .header("Authorization", "Bearer " + actorApiKey)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -451,15 +442,14 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 삭제, without permission")
+    @WithUserDetails("user2")
     void t14() throws Exception {
         int id = 1;
         Post post = postService.findById(id).get();
-        String actorApiKey = otherMemberApiKey(post.getAuthor());
 
         ResultActions resultActions = mvc
                 .perform(
                         delete("/api/v1/posts/" + id)
-                                .header("Authorization", "Bearer " + actorApiKey)
                 )
                 .andDo(print());
 
@@ -473,7 +463,6 @@ public class ApiV1PostControllerTest {
         // 권한이 없으면 글이 남아 있어야 한다.
         assertThat(postService.findById(id)).isPresent();
     }
-
 
     @Test
     @DisplayName("글 단건조회")
@@ -519,7 +508,6 @@ public class ApiV1PostControllerTest {
                 .andExpect(jsonPath("$.resultCode").value("404-1"))
                 .andExpect(jsonPath("$.msg").value("해당 데이터가 존재하지 않습니다."));
     }
-
 
     @Test
     @DisplayName("글 다건조회")
