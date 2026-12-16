@@ -147,7 +147,12 @@ public class ApiV1MemberControllerTest {
                 // path가 "/"여야 /api/v1/posts 같은 다른 경로 요청에도 쿠키가 전송된다.
                 .andExpect(cookie().path("apiKey", "/"))
                 // HttpOnly여야 자바스크립트(XSS)로 쿠키를 읽을 수 없다.
-                .andExpect(cookie().httpOnly("apiKey", true));
+                .andExpect(cookie().httpOnly("apiKey", true))
+                // 131강: Secure, SameSite=Strict, Domain, MaxAge=1년
+                .andExpect(cookie().domain("apiKey", "localhost"))
+                .andExpect(cookie().secure("apiKey", true))
+                .andExpect(cookie().attribute("apiKey", "SameSite", "Strict"))
+                .andExpect(cookie().maxAge("apiKey", 60 * 60 * 24 * 365));
 
         // accessToken 쿠키도 같은 조건으로 생성되고, 응답 바디의 accessToken과 같은 값이어야 한다.
         String accessToken = JsonPath.read(
@@ -159,7 +164,11 @@ public class ApiV1MemberControllerTest {
                 .andExpect(cookie().exists("accessToken"))
                 .andExpect(cookie().value("accessToken", accessToken))
                 .andExpect(cookie().path("accessToken", "/"))
-                .andExpect(cookie().httpOnly("accessToken", true));
+                .andExpect(cookie().httpOnly("accessToken", true))
+                .andExpect(cookie().domain("accessToken", "localhost"))
+                .andExpect(cookie().secure("accessToken", true))
+                .andExpect(cookie().attribute("accessToken", "SameSite", "Strict"))
+                .andExpect(cookie().maxAge("accessToken", 60 * 60 * 24 * 365));
 
         // 발급된 accessToken에는 로그인한 회원의 정보가 들어있어야 한다.
         Map<String, Object> payload = Ut.jwt.payload(jwtSecretKey, accessToken);
@@ -414,7 +423,14 @@ public class ApiV1MemberControllerTest {
                 .andExpect(cookie().value("accessToken", ""))
                 .andExpect(cookie().maxAge("accessToken", 0))
                 .andExpect(cookie().path("accessToken", "/"))
-                .andExpect(cookie().httpOnly("accessToken", true));
+                .andExpect(cookie().httpOnly("accessToken", true))
+                // 삭제용 쿠키도 domain 등 속성이 같아야 브라우저가 같은 쿠키로 보고 지운다.
+                .andExpect(cookie().domain("apiKey", "localhost"))
+                .andExpect(cookie().secure("apiKey", true))
+                .andExpect(cookie().attribute("apiKey", "SameSite", "Strict"))
+                .andExpect(cookie().domain("accessToken", "localhost"))
+                .andExpect(cookie().secure("accessToken", true))
+                .andExpect(cookie().attribute("accessToken", "SameSite", "Strict"));
     }
 
     @Test

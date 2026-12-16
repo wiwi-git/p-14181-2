@@ -49,11 +49,14 @@ public class Rq {
 
         Cookie cookie = new Cookie(name, value);
         cookie.setPath("/");
-        cookie.setHttpOnly(true);
+        cookie.setHttpOnly(true);                    // 자바스크립트(XSS)로 읽을 수 없게
+        cookie.setDomain("localhost");               // 이 도메인으로 가는 요청에만 전송 (강의 실습 기준, 배포 시 실제 도메인으로)
+        cookie.setSecure(true);                      // HTTPS 요청에만 전송 (localhost는 브라우저가 예외로 허용)
+        cookie.setAttribute("SameSite", "Strict");   // 다른 사이트에서 시작된 요청에는 전송하지 않음 (CSRF 방어)
 
-        if (value.isBlank()) {
-            cookie.setMaxAge(0);
-        }
+        // 값이 없으면 쿠키 삭제, 있으면 1년 유지 (MaxAge를 안 주면 브라우저를 닫을 때 사라지는 세션 쿠키)
+        if (value.isBlank()) cookie.setMaxAge(0);
+        else cookie.setMaxAge(60 * 60 * 24 * 365);
 
         res.addCookie(cookie);
     }
