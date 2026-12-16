@@ -3,8 +3,10 @@ package com.back.standard.util;
 import com.back.global.rsData.RsData;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -14,6 +16,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 @ActiveProfiles("test")
 public class UtTest {
+    @Autowired
+    private ObjectMapper objectMapper;
+
     @Test
     @DisplayName("Ut.json.toString : 객체를 JSON 문자열로 바꾼다.")
     void t1() {
@@ -54,5 +59,11 @@ public class UtTest {
     void t4() {
         assertThat(Ut.json.toString(new Broken(), "{}")).isEqualTo("{}");
         assertThat(Ut.json.toString(new Broken())).isNull();
+    }
+
+    @Test
+    @DisplayName("Ut.json은 따로 만든 ObjectMapper가 아니라 스프링부트가 만든 ObjectMapper 빈을 쓴다. (127강)")
+    void t5() {
+        assertThat(Ut.json.objectMapper).isSameAs(objectMapper);
     }
 }

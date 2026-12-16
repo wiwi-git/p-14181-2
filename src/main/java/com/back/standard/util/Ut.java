@@ -66,7 +66,8 @@ public class Ut {
     }
 
     public static class json {
-        private static final ObjectMapper objectMapper = new ObjectMapper();
+        // 직접 new 하지 않는다. 스프링부트가 쓰는 ObjectMapper를 AppConfig가 넣어준다.
+        public static ObjectMapper objectMapper;
 
         public static String toString(Object object) {
             return toString(object, null);
