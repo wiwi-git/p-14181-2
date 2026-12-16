@@ -4,6 +4,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ClaimsBuilder;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import tools.jackson.databind.ObjectMapper;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
@@ -60,6 +61,23 @@ public class Ut {
                 );
             } catch (Exception e) {
                 return null;
+            }
+        }
+    }
+
+    public static class json {
+        private static final ObjectMapper objectMapper = new ObjectMapper();
+
+        public static String toString(Object object) {
+            return toString(object, null);
+        }
+
+        // 변환에 실패하면 예외 대신 defaultValue를 돌려준다.
+        public static String toString(Object object, String defaultValue) {
+            try {
+                return objectMapper.writeValueAsString(object);
+            } catch (Exception e) {
+                return defaultValue;
             }
         }
     }
