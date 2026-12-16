@@ -1,4 +1,4 @@
-# 04. 필터와 필터 체인, CustomAuthenticationFilter (105~113강)
+# 04. 필터와 필터 체인, CustomAuthenticationFilter (105~113강, 이후 갱신)
 
 [← 목차로](README.md)
 
@@ -33,7 +33,7 @@ CustomAuthenticationFilter (우리, 인증)
 - 기본 인증 필터는 **아이디·비밀번호 폼 로그인**만 압니다. 우리의 apiKey나 accessToken은 모릅니다.
 - 그래서 우리 필터가 **먼저** 우리 방식으로 인증합니다. 그 결과를 시큐리티에게 알려주면([06 문서](06-security-context.md)), 뒤의 필터들은 "이미 인증됨"으로 보고 넘어갑니다.
 
-## CustomAuthenticationFilter의 흐름 (108~112강, 122강 반영)
+## CustomAuthenticationFilter의 흐름 (108~112강, 130강 기준)
 
 ```
 1. /api/ 로 시작하지 않음                    → 통과 (홈, h2-console 등)
@@ -44,9 +44,9 @@ CustomAuthenticationFilter (우리, 인증)
 5. accessToken이 유효 → payload(id, username, name)로 Member 생성 (DB 조회 없음)
    아니면 apiKey로 DB 조회, 없으면           → 401-3
 6. accessToken이 있었는데 무효였다면 새로 발급해서 쿠키·헤더로 내려줌
-7. rq.setActor(member)                      (122강)
-8. SecurityUser + 권한 → SecurityContext 등록 (114·115·118강)
-9. filterChain.doFilter → 다음 필터로
+7. SecurityUser(member.getAuthorities()) → SecurityContext 등록 (114·115·118·130강)
+   (122강엔 rq.setActor(member)도 했지만, 123강부터 Rq가 SecurityContext에서 꺼내 쓰므로 삭제)
+8. filterChain.doFilter → 다음 필터로
 ```
 
 | 강 | 추가된 것 |
@@ -71,9 +71,10 @@ try {
     RsData<Void> rsData = e.getRsData();
     response.setContentType("application/json;charset=UTF-8");
     response.setStatus(rsData.statusCode());
-    response.getWriter().write(/* {"resultCode": ..., "msg": ...} */);
+    response.getWriter().write(Ut.json.toString(rsData));   // 125~126강: 잭슨으로 JSON 생성
 }
 ```
+- 112강에는 `"""{"resultCode": "%s", ...}""".formatted(...)`로 손수 만들었지만, 이스케이프 문제 때문에 잭슨으로 바꿨습니다 → [11. JSON](11-json-objectmapper.md)
 
 ## 필터의 역할 경계
 - 필터는 **"이 사람이 누구인가"만** 판단합니다(인증).

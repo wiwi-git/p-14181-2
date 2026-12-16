@@ -1,4 +1,4 @@
-# 06. 시큐리티에게 인증 결과 알려주기 — SecurityContext, SecurityUser, 권한 (114·115·118강)
+# 06. 시큐리티에게 인증 결과 알려주기 — SecurityContext, SecurityUser, 권한 (114·115·118·124·130강)
 
 [← 목차로](README.md)
 
@@ -9,12 +9,9 @@
 ## 해결 흐름 (필터 마지막 부분)
 
 ```java
-// 118강: 시큐리티가 이해하는 권한으로 변환
-Collection<? extends GrantedAuthority> authorities = member.isAdmin() ?
-        List.of(new SimpleGrantedAuthority("ROLE_ADMIN")) : List.of();
-
 // 115강: 시큐리티가 이해하는 사용자 형식으로 변환
-UserDetails user = new SecurityUser(member.getId(), member.getUsername(), member.getName(), authorities);
+// 118강: 관리자면 ROLE_ADMIN 권한 (130강부터 규칙은 Member.getAuthorities()에)
+UserDetails user = new SecurityUser(member.getId(), member.getUsername(), member.getName(), member.getAuthorities());
 
 // 114강: "인증된 사람" 객체를 만들어 메모장에 기록
 Authentication authentication = new UsernamePasswordAuthenticationToken(
@@ -67,6 +64,7 @@ public class SecurityUser extends User {
   - `hasRole("ADMIN")` == `hasAuthority("ROLE_ADMIN")`
   - 그래서 권한을 줄 때는 `ROLE_ADMIN`, 규칙에는 `ADMIN`이라고 씁니다.
 - 일반 회원은 빈 권한 목록 `List.of()`입니다. 그래도 "인증된 사용자"이므로 `authenticated()` 규칙은 통과합니다.
+- 130강부터 권한 규칙은 `Member.getAuthorities()`에 있습니다. 필터와 `CustomUserDetailsService`가 같은 규칙을 쓰게 하려고 모았습니다 → [12](12-user-details-service.md)
 
 ## 정리 그림
 
@@ -82,6 +80,17 @@ SecurityUser (UserDetails)  ──►  UsernamePasswordAuthenticationToken (Auth
                                             ▼
                          AuthorizationFilter가 보고 permitAll/authenticated/hasRole 판단
 ```
+
+## (124강) SecurityContext는 요청마다 따로
+- 동시에 여러 사람이 요청해도 각자의 SecurityContext가 **따로** 관리되어 섞이지 않습니다(스레드별 보관).
+- 요청 처리가 끝나면 비워지고, 다음 요청은 처음(익명)부터 다시 시작합니다.
+- 이 성질 덕분에 123강부터 `Rq`는 actor를 필드에 담지 않고 **SecurityContext에서 꺼내 씁니다**. 그래서 `Rq`가 다시 싱글톤이 될 수 있었습니다 → [09](09-rq-and-actor.md)
+
+## (123강) 컨트롤러에서 principal 꺼내 쓰기
+```java
+SecurityContextHolder.getContext().getAuthentication().getPrincipal()  // → SecurityUser
+```
+- `Rq.getActor()`가 이 principal(`SecurityUser`)의 id, username, name으로 `Member`를 복원합니다.
 
 ## 이어서 볼 것
 - [07. 인가 규칙](07-authorization-rules.md)

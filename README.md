@@ -6,7 +6,7 @@
 
 | 주제 | 범위 | 링크 |
 |---|---|---|
-| 스프링 시큐리티 | 90강 ~ 122강 | [docs/spring-security](docs/spring-security/README.md) |
+| 스프링 시큐리티 | 90강 ~ 132강 | [docs/spring-security](docs/spring-security/README.md) |
 
 공부한 강의만큼 계속 추가합니다.
 
