@@ -839,4 +839,24 @@ public class ApiV1MemberControllerTest {
         assertThat(payload).containsEntry("username", actor.getUsername());
         assertThat(payload).containsEntry("name", actor.getName());
     }
+
+    @Test
+    @DisplayName("내 정보, Authorization 헤더가 Bearer 형식이 아닐 때 : 필터에서 401-2, 응답 JSON은 잭슨이 만든다.")
+    void t37() throws Exception {
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "key")
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType("application/json;charset=UTF-8"))
+                .andExpect(jsonPath("$.resultCode").value("401-2"))
+                .andExpect(jsonPath("$.msg").value("Authorization 헤더가 Bearer 형식이 아닙니다."))
+                // RsData의 statusCode는 @JsonIgnore라서 응답 JSON에 나오면 안 된다.
+                .andExpect(jsonPath("$.statusCode").doesNotExist())
+                .andExpect(result -> assertThat(result.getHandler()).isNull());
+    }
 }
