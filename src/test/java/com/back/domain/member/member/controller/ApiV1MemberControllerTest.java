@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -176,6 +178,12 @@ public class ApiV1MemberControllerTest {
         assertThat(payload).containsEntry("id", member.getId());
         assertThat(payload).containsEntry("username", member.getUsername());
         assertThat(payload).containsEntry("name", member.getName());
+        // 비밀번호, apiKey 같은 민감정보는 토큰에 들어가면 안 된다. (JWT payload는 누구나 디코딩해서 볼 수 있다.)
+        assertThat(payload).doesNotContainKeys("password", "apiKey");
+        // 설정 파일의 만료기간(custom.jwt.accessToken.expirationSeconds = 20분)이 적용되어야 한다.
+        long iat = ((Number) payload.get("iat")).longValue();
+        long exp = ((Number) payload.get("exp")).longValue();
+        assertThat(exp - iat).isEqualTo(60 * 20);
     }
 
     @Test
@@ -873,6 +881,61 @@ public class ApiV1MemberControllerTest {
                 .andExpect(jsonPath("$.msg").value("Authorization 헤더가 Bearer 형식이 아닙니다."))
                 // RsData의 statusCode는 @JsonIgnore라서 응답 JSON에 나오면 안 된다.
                 .andExpect(jsonPath("$.statusCode").doesNotExist())
+                .andExpect(result -> assertThat(result.getHandler()).isNull());
+    }
+
+    @Test
+    @DisplayName("내 정보, with valid apiKey, with expired accessToken header : 만료된 accessToken은 무시하고 apiKey로 인증한 뒤 재발급한다.")
+    void t38() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+        // 만료기간을 음수로 주면 발급 시점에 이미 만료된, 서명은 올바른 토큰이 만들어진다.
+        String expiredAccessToken = Ut.jwt.toString(
+                jwtSecretKey,
+                -1,
+                Map.of("id", actor.getId(), "username", actor.getUsername(), "name", actor.getName())
+        );
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer " + actor.getApiKey() + " " + expiredAccessToken)
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1MemberController.class))
+                .andExpect(handler().methodName("me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(actor.getId()))
+                .andExpect(result -> assertReissuedAccessToken(result.getResponse(), actor));
+    }
+
+    @Test
+    @DisplayName("관리자 API, with payload-tampered accessToken : 서명은 그대로 두고 payload만 admin으로 바꾼 토큰은 거부된다.")
+    void t39() throws Exception {
+        Member user1 = memberService.findByUsername("user1").get();
+        Member admin = memberService.findByUsername("admin").get();
+        String user1AccessToken = memberService.genAccessToken(user1);
+
+        // 헤더.페이로드.서명 중 페이로드만 admin 정보로 바꿔치기 (서명은 user1 토큰의 것 그대로)
+        String[] parts = user1AccessToken.split("\\.");
+        String tamperedPayload = Base64.getUrlEncoder().withoutPadding().encodeToString(
+                Ut.json.toString(Map.of("id", admin.getId(), "username", admin.getUsername(), "name", admin.getName()))
+                        .getBytes(StandardCharsets.UTF_8)
+        );
+        String tamperedAccessToken = parts[0] + "." + tamperedPayload + "." + parts[2];
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/adm/members")
+                                .header("Authorization", "Bearer wrong-api-key " + tamperedAccessToken)
+                )
+                .andDo(print());
+
+        // 서명 검증에 실패하므로 토큰을 믿지 않고 apiKey로 넘어가는데, apiKey도 틀려서 401-3
+        resultActions
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.resultCode").value("401-3"))
                 .andExpect(result -> assertThat(result.getHandler()).isNull());
     }
 }

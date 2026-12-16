@@ -70,8 +70,34 @@ void t1() throws Exception {
 
 - 131강 코드(WebMvcConfig)로 돌려 보면 t1, t2가 **401로 실패**합니다. 시큐리티가 preflight를 먼저 막았다는 증거입니다 → [14. CORS](14-cors.md)
 
-## (126~127강) 유틸 테스트 (`UtTest`)
-- `Ut.json.toString` 변환, 이스케이프, 실패 시 기본값을 확인합니다. 스프링부트의 ObjectMapper 빈과 같은 객체인지도 봅니다 → [11](11-json-objectmapper.md)
+## 테스트 전략: 통합 우선, 중복 제거
+- **통합 테스트(MockMvc로 실제 요청)를 먼저** 씁니다. 필터, 시큐리티, 컨트롤러, DB까지 실제로 거쳐서 사용자가 겪는 동작을 확인하기 때문입니다.
+- 통합 테스트가 이미 확인한 내용을 **유닛 테스트로 또 확인하지 않습니다**.
+- 유닛 테스트는 **API로는 재현할 수 없는 경우**에만 남깁니다(설정 값, 도달할 수 없는 방어 코드, 스프링 빈 연결 등).
+- 유닛 테스트에만 있던 중요한 경우는 지우지 않고 **통합 테스트로 옮깁니다**.
+
+### JWT: 유닛 → 통합으로 옮기고 정리
+| 원래 유닛 테스트 (`AuthTokenServiceTest`) | 지금 확인하는 곳 |
+|---|---|
+| 토큰에 id, username, name / 비밀번호 없음 | 통합: 로그인 t2 (payload 검사, `password`·`apiKey` 없음 추가) |
+| 만료기간 20분 (`exp - iat`) | 통합: 로그인 t2에 추가 |
+| `Ut.jwt.toString` → `payload` 왕복, `authTokenService.payload` | 통합: 유효한 accessToken으로 인증되는 테스트들 (t18, t19, t25 …) |
+| 다른 시크릿 키로 서명된 토큰 거부 | 통합: t26 (위조 토큰 무시, apiKey로 인증) |
+| JWT 형식이 아닌 문자열 거부 | 통합: t20, t21, t29, t36 (`wrong-access-token`) |
+| **만료된 토큰 거부** | **통합으로 이동**: t38 (만료 토큰 + 유효 apiKey → apiKey로 인증 후 재발급) |
+| **payload를 조작한 토큰 거부** | **통합으로 이동**: t39 (payload만 admin으로 바꾼 토큰으로 관리자 API → 401-3) |
+| jjwt 라이브러리 직접 사용 학습 테스트 | 삭제 (우리 코드가 아니라 라이브러리 동작) |
+| `Ut.jwt.isValid` 테스트 | 삭제 (운영 코드에서 쓰지 않는 메서드) |
+
+남긴 유닛 테스트:
+| 테스트 | 남긴 이유 |
+|---|---|
+| `AuthTokenServiceTest` t1: 서명 키 64바이트 이상 | 설정 값 점검. 짧은 키도 다른 알고리즘으로 동작해서 API로는 드러나지 않음 |
+| `AuthTokenServiceTest` t2: null·빈 문자열 → null | 필터가 빈 토큰이면 호출하지 않아서 API로 도달 불가 |
+| `UtTest` t3, t4, t5 | 이스케이프, 실패 시 기본값, ObjectMapper 빈 연결 → [11](11-json-objectmapper.md) |
+
+### JSON: `UtTest`의 기본 변환, `statusCode` 제외
+- 통합 t37(필터의 401-2 응답 검사)이 확인하므로 삭제했습니다.
 
 ## 테스트 수 변화
 | 시점 | 테스트 수 |
@@ -81,6 +107,7 @@ void t1() throws Exception {
 | 126강 | 88 |
 | 127강 | 89 |
 | 132강 | 92 |
+| 중복 정리 후 | 81 (통합 +2, 중복 유닛 −13) |
 
 ## 이어서 볼 것
 - [07. 인가 규칙](07-authorization-rules.md)

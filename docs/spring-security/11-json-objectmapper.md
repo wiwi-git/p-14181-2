@@ -91,12 +91,13 @@ public static ObjectMapper objectMapper;
 - 빈이 만들어지고 **의존성 주입이 끝난 직후** 한 번 실행되는 메서드입니다.
 - 주입받은 값을 이용한 초기화 작업을 여기서 합니다.
 
-## 테스트 (`UtTest`)
-| 테스트 | 확인하는 것 |
+## 테스트
+- 기본 변환과 `statusCode` 제외는 **통합 테스트**가 확인합니다. 필터의 401-2 응답을 검사하는 `ApiV1MemberControllerTest` t37이 `resultCode`, `msg`, `statusCode` 없음을 봅니다.
+- `UtTest`에는 API로는 재현할 수 없는 경우만 남겼습니다([10. 테스트 전략](10-testing.md#테스트-전략-통합-우선-중복-제거)).
+
+| `UtTest` | 확인하는 것 |
 |---|---|
-| t1 | Map → JSON |
-| t2 | `RsData`의 `statusCode`가 빠짐(`@JsonIgnore`) |
-| t3 | 큰따옴표가 이스케이프되어 올바른 JSON |
+| t3 | 큰따옴표가 이스케이프되어 올바른 JSON (지금 API 메시지에는 따옴표가 없음) |
 | t4 | 변환 실패 시 `defaultValue` |
 | t5 | `Ut.json.objectMapper`가 스프링부트의 ObjectMapper 빈과 **같은 객체** (127강) |
 
