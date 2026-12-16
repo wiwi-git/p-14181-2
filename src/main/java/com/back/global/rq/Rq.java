@@ -4,26 +4,36 @@ import com.back.domain.member.member.entity.Member;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.Getter;
+import com.back.global.security.SecurityUser;
 import lombok.RequiredArgsConstructor;
-import lombok.Setter;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
-import org.springframework.web.context.annotation.RequestScope;
 
 import java.util.Arrays;
 import java.util.Optional;
 
-@RequestScope
 @Component
 @RequiredArgsConstructor
 public class Rq {
     private final HttpServletRequest req;
     private final HttpServletResponse res;
 
-    // 요청마다 CustomAuthenticationFilter가 인증한 회원을 넣어준다. 요청마다 값이 달라야 하므로 @RequestScope가 필수.
-    @Getter
-    @Setter
-    private Member actor;
+    // 필터가 SecurityContext에 등록한 principal(SecurityUser)로부터 회원을 복원한다.
+    // SecurityContext가 이미 요청(스레드)마다 따로 관리되므로 Rq는 상태가 없고, 다시 싱글톤이어도 된다.
+    // 비로그인 요청이면 null.
+    public Member getActor() {
+        return Optional.ofNullable(
+                        SecurityContextHolder
+                                .getContext()
+                                .getAuthentication()
+                )
+                .map(Authentication::getPrincipal)
+                .filter(principal -> principal instanceof SecurityUser)
+                .map(principal -> (SecurityUser) principal)
+                .map(securityUser -> new Member(securityUser.getId(), securityUser.getUsername(), securityUser.getName()))
+                .orElse(null);
+    }
 
     public void setHeader(String name, String value) {
         if (value == null) value = "";

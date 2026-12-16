@@ -124,9 +124,6 @@ public class CustomAuthenticationFilter extends OncePerRequestFilter {
         }
 
         // 우리 방식으로 인증한 회원을 시큐리티가 이해할 수 있는 형태(UserDetails)로 바꾼다.
-        // 컨트롤러에서 rq.getActor()로 꺼내 쓸 수 있도록 인증된 회원을 Rq에 넣어둔다.
-        rq.setActor(member);
-
         // 시큐리티가 인가를 할 수 있도록 관리자라면 ROLE_ADMIN 권한을 준다.
         Collection<? extends GrantedAuthority> authorities = member.isAdmin() ?
                 List.of(new SimpleGrantedAuthority("ROLE_ADMIN")) : List.of();
