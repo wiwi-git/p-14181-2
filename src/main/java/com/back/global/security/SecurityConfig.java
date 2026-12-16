@@ -53,6 +53,11 @@ public class SecurityConfig {
                                 )
                 )
                 .csrf(AbstractHttpConfigurer::disable)
+                // REST API 방식에서는 쓰지 않는 기능들. 꺼두지 않아도 동작은 하지만, 안 쓴다는 걸 명시하면 읽기 좋다.
+                .formLogin(AbstractHttpConfigurer::disable)          // 기본 로그인 폼(/login) 안 씀, 로그인은 우리 API
+                .logout(AbstractHttpConfigurer::disable)             // 기본 /logout 안 씀, 로그아웃도 우리 API
+                .httpBasic(AbstractHttpConfigurer::disable)          // 매 요청 아이디:비번을 헤더로 보내는 Basic 인증 안 씀
+                .sessionManagement(AbstractHttpConfigurer::disable)  // 세션으로 로그인 상태를 기억하지 않음(stateless)
                 .addFilterBefore(customAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 // 시큐리티가 인증/인가에 실패했을 때의 응답을 우리 RsData 양식에 맞춘다.
                 .exceptionHandling(
